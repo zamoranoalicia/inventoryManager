@@ -21,6 +21,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Check release script before building
+        run: |
+          test -s scripts/activate-release.sh
+          bash -n scripts/activate-release.sh
       - uses: actions/setup-node@v4
         with:
           node-version: 24
