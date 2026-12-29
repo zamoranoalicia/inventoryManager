@@ -8,6 +8,15 @@ export const ProductSchema = z.object({
   productDescription: z.string(),
   category: z.string(),
   laboratory: z.string().nullable().optional(),
+  productPresentations: z.array(
+    z
+      .object({
+        presentationTypeName: z.string().nullable().optional(),
+        presentationDesc: z.string().nullable().optional(),
+      })
+      .nullable()
+      .optional(),
+  ),
   prescriptionRequired: z.boolean(),
   controlledSubstance: z.boolean(),
   laboratoryId: z.string().nullable().optional(),

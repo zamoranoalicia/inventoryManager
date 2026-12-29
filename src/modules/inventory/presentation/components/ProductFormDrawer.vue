@@ -12,7 +12,7 @@ import {
   Clipboard,
   TrendingDown,
 } from '@lucide/vue'
-import labels, { CATEGORIES, LABORATORIES } from '@/modules/inventory/labels'
+import labels, { CATEGORIES, LABORATORIES, PRESENTATIONS } from '@/modules/inventory/labels'
 import { Product } from '@/modules/inventory/domain/models/Product'
 import type { ProductType } from '@/types'
 import BaseSwitch from '@/components/ui/BaseSwitch.vue'
@@ -35,6 +35,19 @@ const form = reactive({
   productDescription: props.product.productDescription,
   category: props.product.category,
   laboratory: props.product.laboratory,
+  productPresentations:
+    Array.isArray(props.product.productPresentations) &&
+    props.product.productPresentations.length > 0
+      ? props.product.productPresentations.map((item) => ({
+          presentationTypeName: item?.presentationTypeName ?? '',
+          presentationDesc: String(item?.presentationDesc ?? ''),
+        }))
+      : [
+          {
+            presentationTypeName: '',
+            presentationDesc: '',
+          },
+        ],
   prescriptionRequired: props.product.prescriptionRequired,
   controlledSubstance: props.product.controlledSubstance,
   laboratoryId: props.product.laboratoryId,
@@ -43,11 +56,27 @@ const form = reactive({
   reorderLevel: props.product.reorderLevel ? String(props.product.reorderLevel) : '',
 })
 
-type FieldKey = 'sku' | 'productName' | 'category' | 'reorderLevel' | 'laboratory' | 'brand'
+type PresentationFieldKey =
+  | `presentation.${number}.presentationType`
+  | `presentation.${number}.presentationDesc`
+
+type FieldKey =
+  | 'sku'
+  | 'productName'
+  | 'category'
+  | 'reorderLevel'
+  | 'laboratory'
+  | 'brand'
+  | PresentationFieldKey
+
 const errors = reactive<Partial<Record<FieldKey, string>>>({})
 
-function clearError(key: FieldKey) {
-  if (errors[key]) errors[key] = undefined
+function clearError(key: FieldKey | string) {
+  const errorObj = errors as Record<string, string | undefined>
+
+  if (errorObj[key]) {
+    errorObj[key] = undefined
+  }
 }
 
 function validate(): boolean {
@@ -57,7 +86,24 @@ function validate(): boolean {
   errors.reorderLevel =
     form.reorderLevel && isNaN(Number(form.reorderLevel)) ? labels.mustBeNumber : undefined
   errors.laboratory = !form.laboratory ? labels.required : undefined
+  // errors.presentation = !form.presentation ? labels.required : undefined
+  // errors.presentationDesc = !form.presentationDesc ? labels.required : undefined
   return !errors.sku && !errors.productName && !errors.category && !errors.reorderLevel
+}
+const addPresentation = () => {
+  form.productPresentations.push({
+    presentationTypeName: '',
+    presentationDesc: '',
+  })
+}
+
+const removePresentation = (index: number) => {
+  if (form.productPresentations.length > 1) {
+    form.productPresentations.splice(index, 1)
+  }
+}
+const clearPresentationError = (index: number, field: 'presentationType' | 'presentationDesc') => {
+  delete errors[`presentation.${index}.${field}`]
 }
 
 function handleSubmit() {
@@ -70,6 +116,10 @@ function handleSubmit() {
     productDescription: form.productDescription,
     category: form.category,
     laboratory: form.laboratory,
+    productPresentations: form.productPresentations.map((item) => ({
+      presentationTypeName: item.presentationTypeName,
+      presentationDesc: item.presentationDesc,
+    })),
     prescriptionRequired: form.prescriptionRequired,
     controlledSubstance: form.controlledSubstance,
     laboratoryId: form.laboratoryId,
@@ -153,7 +203,6 @@ function inputClass(hasError?: string) {
           </div>
         </div>
 
-        <!-- Nombre -->
         <div>
           <label class="flex items-center gap-1.5 text-sm text-foreground mb-1.5">
             <Package class="w-3.5 h-3.5 text-muted-foreground" />
@@ -172,7 +221,6 @@ function inputClass(hasError?: string) {
           </p>
         </div>
 
-        <!-- Descripción -->
         <div>
           <label class="flex items-center gap-1.5 text-sm text-foreground mb-1.5">
             <FileText class="w-3.5 h-3.5 text-muted-foreground" />
@@ -186,7 +234,6 @@ function inputClass(hasError?: string) {
           />
         </div>
 
-        <!-- Categoría -->
         <div>
           <label class="flex items-center gap-1.5 text-sm text-foreground mb-1.5">
             <Tag class="w-3.5 h-3.5 text-muted-foreground" />
@@ -204,7 +251,6 @@ function inputClass(hasError?: string) {
           <p v-if="errors.category" class="text-xs text-destructive mt-1">{{ errors.category }}</p>
         </div>
 
-        <!-- Laboratorio -->
         <div>
           <label class="flex items-center gap-1.5 text-sm text-foreground mb-1.5">
             <Tag class="w-3.5 h-3.5 text-muted-foreground" />
@@ -222,6 +268,93 @@ function inputClass(hasError?: string) {
           <p v-if="errors.laboratory" class="text-xs text-destructive mt-1">
             {{ errors.laboratory }}
           </p>
+        </div>
+
+        <div class="space-y-4">
+          <div
+            v-for="(presentation, index) in form.productPresentations"
+            :key="index"
+            class="rounded-lg border border-border p-4 space-y-3"
+          >
+            <!-- Presentation header -->
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-medium text-foreground">
+                {{ labels.fieldPresentation }} {{ index + 1 }}
+              </h3>
+
+              <button
+                v-if="form.productPresentations.length > 1"
+                type="button"
+                class="text-destructive hover:opacity-80 text-sm flex items-center gap-1"
+                @click="removePresentation(index)"
+              >
+                <Trash2 class="w-4 h-4" />
+                Remove
+              </button>
+            </div>
+
+            <!-- Presentation fields -->
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="flex items-center gap-1.5 text-sm text-foreground mb-1.5">
+                  <Tag class="w-3.5 h-3.5 text-muted-foreground" />
+                  {{ labels.fieldPresentation }}
+                  <span class="text-destructive">*</span>
+                </label>
+
+                <select
+                  :class="inputClass(errors[`presentation.${index}.presentationType`])"
+                  v-model="presentation.presentationTypeName"
+                  @change="clearPresentationError(index, 'presentationType')"
+                >
+                  <option value="">{{ labels.selectPresentation }}</option>
+                  <option v-for="cat in PRESENTATIONS" :key="cat" :value="cat">
+                    {{ cat }}
+                  </option>
+                </select>
+
+                <p
+                  v-if="errors[`presentation.${index}.presentationType`]"
+                  class="text-xs text-destructive mt-1"
+                >
+                  {{ errors[`presentation.${index}.presentationType`] }}
+                </p>
+              </div>
+
+              <div>
+                <label class="flex items-center gap-1.5 text-sm text-foreground mb-1.5">
+                  <Hash class="w-3.5 h-3.5 text-muted-foreground" />
+                  {{ labels.fieldPresentationDesc }}
+                  <span class="text-destructive">*</span>
+                </label>
+
+                <input
+                  type="text"
+                  :class="inputClass(errors[`presentation.${index}.presentationDesc`])"
+                  :placeholder="labels.phPresentationDesc"
+                  v-model="presentation.presentationDesc"
+                  @input="clearPresentationError(index, 'presentationDesc')"
+                />
+
+                <p
+                  v-if="errors[`presentation.${index}.presentationDesc`]"
+                  class="text-xs text-destructive mt-1"
+                >
+                  {{ errors[`presentation.${index}.presentationDesc`] }}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Add presentation button -->
+          <button
+            type="button"
+            class="flex items-center gap-2 text-sm font-medium text-primary hover:opacity-80"
+            @click="addPresentation"
+          >
+            <Plus class="w-4 h-4" />
+            {{ labels.addAnotherPresentation }}
+          </button>
         </div>
 
         <!-- Registro Sanitario + Reorden -->

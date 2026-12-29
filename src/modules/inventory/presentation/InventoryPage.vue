@@ -28,6 +28,7 @@ function blankProduct() {
     productDescription: '',
     category: '',
     laboratory: '',
+    productPresentations: [],
     prescriptionRequired: false,
     controlledSubstance: false,
     laboratoryId: null,

@@ -47,3 +47,8 @@ __screenshots__/
 
 test-results/
 playwright-report/
+
+# Local SSH deployment files
+/scripts/*.known_hosts
+/inventory_actions
+/inventory_actions.pub

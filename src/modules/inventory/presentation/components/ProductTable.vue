@@ -21,6 +21,7 @@ const columns = [
   labels.colProduct,
   labels.fieldCategory,
   labels.colLaboratory,
+  labels.colPresentation,
   labels.colStock,
   labels.colReorderLevel,
   labels.colFlags,
@@ -77,6 +78,19 @@ const columns = [
             </td>
             <td class="px-4 py-3 text-muted-foreground whitespace-nowrap">
               {{ product.laboratory || '—' }}
+            </td>
+            <td class="px-4 py-3 text-muted-foreground whitespace-nowrap">
+              <template v-if="product.productPresentations && product.productPresentations.length">
+                <div
+                  v-for="(item, index) in product.productPresentations"
+                  :key="index"
+                  class="text-sm"
+                >
+                  <span class="font-medium text-foreground">{{ item.presentationTypeName }}</span>
+                  <span v-if="item.presentationDesc">({{ item.presentationDesc }})</span>
+                </div>
+              </template>
+              <span v-else>—</span>
             </td>
             <td class="px-4 py-3">
               <div class="flex items-center gap-1.5">

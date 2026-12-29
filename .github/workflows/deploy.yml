@@ -1,26 +1,54 @@
-name: Deploy FarmaActiva Frontend
+name: Deploy FarmaActiva frontend
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: farmactivabo-production
+  cancel-in-progress: false
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-
-      - name: Deploy
-        uses: appleboy/ssh-action@v1
         with:
-          host: ${{ secrets.SERVER_HOST }}
-          username: ${{ secrets.SERVER_USER }}
-          key: ${{ secrets.SERVER_SSH_KEY }}
-          script: |
-            cd /opt/inventory-ui
-
-            git pull
-
-            docker compose up -d --build
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run test:unit -- --run
+      - run: npm run build
+      - name: Publish and verify the production release
+        env:
+          KNOWN_HOST: ${{ secrets.INVENTORY_KNOWN_HOST }}
+          DEPLOY_KEY: ${{ secrets.INVENTORY_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          dir=$(mktemp -d)
+          trap 'status=$?; rm -f "$dir/key" "$dir/known_hosts"; rmdir "$dir"; exit "$status"' EXIT
+          [[ -n $KNOWN_HOST && -n $DEPLOY_KEY ]] || { echo 'Set both inventory deployment secrets'; exit 1; }
+          read -r host algorithm public_key extra <<< "$KNOWN_HOST"
+          [[ $host =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ && $algorithm == ssh-ed25519 && -n $public_key && -z $extra ]] || exit 1
+          echo "::add-mask::$host"
+          echo "::add-mask::$public_key"
+          printf '%s %s %s\n' "$host" "$algorithm" "$public_key" > "$dir/known_hosts"
+          printf '%s\n' "${DEPLOY_KEY:?Set INVENTORY_DEPLOY_KEY first}" > "$dir/key"
+          unset DEPLOY_KEY KNOWN_HOST
+          release="release-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT-$GITHUB_SHA"
+          target="inventory-deploy@$host"
+          opts=(-i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes
+                -o UserKnownHostsFile="$dir/known_hosts" -o GlobalKnownHostsFile=/dev/null -o ConnectTimeout=15)
+          ssh "${opts[@]}" "$target" "cd /var/www/farmactivabo/releases && mkdir '$release'"
+          scp "${opts[@]}" -r dist/* "$target:/var/www/farmactivabo/releases/$release/"
+          ssh "${opts[@]}" "$target" "bash -s -- '$release'" < scripts/activate-release.sh

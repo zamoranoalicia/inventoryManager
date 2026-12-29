@@ -16,6 +16,7 @@ const mockProductData = {
   prescriptionRequired: false,
   controlledSubstance: false,
   laboratory: 'Alcos',
+  productPresentations: [],
   laboratoryId: null,
   brandId: null,
   sanitaryRegistration: 'REG123',
@@ -67,6 +68,7 @@ describe('ProductRepository', () => {
       prescriptionRequired: false,
       controlledSubstance: false,
       laboratory: 'Alcos',
+      productPresentations: [],
       laboratoryId: null,
       brandId: null,
       sanitaryRegistration: 'REG456',
@@ -78,7 +80,7 @@ describe('ProductRepository', () => {
     const result = await repository.createProduct(newProduct)
 
     expect(result.id).toBeDefined()
-    expect(mockedApiClient.post).toHaveBeenCalledWith('http://localhost:8080/api/products', expect.any(Object))
+    expect(mockedApiClient.post).toHaveBeenCalledWith('/api/products', expect.any(Object))
   })
 
   it('should delete a product', async () => {
@@ -86,6 +88,6 @@ describe('ProductRepository', () => {
 
     await repository.deleteProduct('550e8400-e29b-41d4-a716-446655440000')
 
-    expect(mockedApiClient.delete).toHaveBeenCalledWith('http://localhost:8080/api/products/550e8400-e29b-41d4-a716-446655440000')
+    expect(mockedApiClient.delete).toHaveBeenCalledWith('/api/products/550e8400-e29b-41d4-a716-446655440000')
   })
 })
